@@ -1,5 +1,5 @@
 # Ước tính Khoảng thời gian thế hệ - nối tiếp (SI - GI)
-source("setup.R")
+library(coga)
 
 #───────────────────────────────────────────────────────────────────────────────
 # Tham số
@@ -7,24 +7,24 @@ source("setup.R")
 b0 <- 7.9;  b1 <- 0.21
 U    <- 35    # Độ dài SI tối đa (ngày)
 T_lo <- 15    # Nhiệt độ tối thiểu sinh học Ae. aegypti (°C)
-T_hi <- 7.9 / 0.21  # ≈ 37.6°C — điểm singularity (rate_IM = 0)
+T_hi <- b0 / b1     # ≈ 37.6°C — điểm singularity (scale_IM = 0)
 
 
 #───────────────────────────────────────────────────────────────────────────────
 # Kiểm tra nhiệt độ:
 #───────────────────────────────────────────────────────────────────────────────
 
-check_temp <- function(T) {
-  if (T < 15) {
-    warning(sprintf("T=%.1f°C dưới ngưỡng sinh học (15°C) — Ae. aegypti ngừng hoạt động", T))
+check_temp <- function(T, verbose = TRUE) {
+  if (T < T_lo) {
+    warning(sprintf("T=%.1f°C dưới ngưỡng sinh học (%.0f°C) — Ae. aegypti ngừng hoạt động", T, T_lo))
     return(FALSE)
   }
-  if ((7.9 - 0.21 * T) <= 0) {
-    warning(sprintf("T=%.1f°C vượt điểm singularity (37.6°C) — rate_IM ≤ 0", T))
+  if ((b0 - b1 * T) <= 0) {
+    warning(sprintf("T=%.1f°C vượt điểm singularity (%.1f°C) — scale_IM ≤ 0", T, T_hi))
     return(FALSE)
   }
-  if (T > 32) {
-    message(sprintf(" Ngoài phạm vi tối ưu (15-32°C)", T))
+  if (verbose && T > 32) {
+    message(sprintf("T=%.1f°C ngoài phạm vi tối ưu (15-32°C)", T))
   }
   TRUE
 }
@@ -33,40 +33,47 @@ check_temp <- function(T) {
 # Hàm ước tính SI
 #───────────────────────────────────────────────────────────────────────────────
 
-# dcoga(x, shape, rate): PDF của tổng 4 Gamma độc lập tại điểm x
+# pcoga(x, shape, rate): CDF của tổng 4 Gamma độc lập tại điểm x
 #
-# Thứ tự 4 giai đoạn: [EIP, IIP, THM, TMH]
-#   shape = c(a_EIP, a_IIP, a_THM, a_TMH)
-#   rate  = c(r_EIP, r_IIP, r_THM, r_TMH)
+# Thứ tự 4 giai đoạn: [IIP, EIP, THM, TMH]
+#   shape = c(a_IIP, a_EIP, a_THM, a_TMH)
+#   rate  = c(r_IIP, r_EIP, r_THM, r_TMH)
 
 # Tham số shape (a) và rate (r):
 #   IIP  : Gamma(shape=16,   rate=2.7 )
 #   EIP  : Exp  (shape=1,    rate=0.23)  ← ti version
-#   EIP  : Gamma(shape=4.3,  rate=7.9 - 0.21*T )  ← td version
+#   EIP  : Gamma(shape=4.3,  scale=b0 - b1*T )  ← td version
 #   THM  : Exp  (shape=1,    rate=1   )
 #   TMH  : Exp  (shape=1,    rate=1   )
 
 
+# --- Rời rạc hoá: w_u = ∫_{u-1}^{u} [F(v+1) - F(v)] dv, u = 1..U ---
+discr_w <- function(shape, rate, h = 0.1) {
+  v  <- seq(0, U + 1, by = h)
+  Fv <- pcoga(v, shape = shape, rate = rate)
+  G  <- c(0, cumsum((head(Fv, -1) + tail(Fv, -1)) / 2 * h))
+  Gu <- G[round((0:(U + 1)) / h) + 1]
+  w  <- Gu[3:(U + 2)] - 2 * Gu[2:(U + 1)] + Gu[1:U]
+  if (sum(w) <= 0) return(rep(0, U))
+  w / sum(w)
+}
+
 # --- ti-SI: không phụ thuộc T, tính một lần ---
 calc_w_ti <- function() {
-  a_ind <- c(16,   1,    1,  1)    
-  r_ind <- c(2.7,  0.23, 1,  1)   
+  a_ind <- c(16,   1,    1,  1)
+  r_ind <- c(2.7,  0.23, 1,  1)
   
-  w_raw <- dcoga(1:U, shape = a_ind, rate = r_ind)
-  w_raw / sum(w_raw)
+  discr_w(a_ind, r_ind)
 }
 
 # --- td-SI: phụ thuộc T, tính tại mỗi ngày ---
-calc_w_td <- function(T) {
-  if (!check_temp(T)) return(rep(0, U))
+calc_w_td <- function(T, verbose = TRUE) {
+  if (!check_temp(T, verbose)) return(rep(0, U))
   
-  a_dep <- c(16,   4.3,           1,  1)   
-  r_dep <- c(2.7,  1/(7.9 - 0.21*T), 1,  1) 
+  a_dep <- c(16,   4.3,           1,  1)
+  r_dep <- c(2.7,  1/(b0 - b1*T), 1,  1)
   
-  w_raw <- dcoga(1:U, shape = a_dep, rate = r_dep)
-  w_sum <- sum(w_raw)
-  if (w_sum <= 0) return(rep(0, U))
-  w_raw / w_sum
+  discr_w(a_dep, r_dep)
 }
 
 
@@ -101,9 +108,9 @@ test_SI <- function(temps = c(25, 27, 28, 29, 30, 32),
     mean_td   <- sum(days * w_td)
     median_td <- days[which(cumsum(w_td) >= 0.5)[1]]
     mode_td   <- days[which.max(w_td)]
-    cat(sprintf("%-30s %6.1f %6.1f %6.1f %6.4f  [rate_IM=%.3f]\n",
+    cat(sprintf("%-30s %6.1f %6.1f %6.1f %6.4f  [scale_IM=%.3f]\n",
                 paste0("td-SI (T=", T, "°C)"),
-                mean_td, median_td, mode_td, sum(w_td), 7.9 - 0.21*T))
+                mean_td, median_td, mode_td, sum(w_td), b0 - b1*T))
   }
   cat("\n")
   
@@ -138,7 +145,7 @@ test_SI <- function(temps = c(25, 27, 28, 29, 30, 32),
                             guide  = "none") +
       scale_x_continuous(breaks = seq(0, 35, 5)) +
       labs(
-        title    = "Phân bố Khoảng thời gian thế hệ của Sốt xuất huyết Dengue",,
+        title    = "Phân bố Khoảng thời gian thế hệ của Sốt xuất huyết Dengue",
         x = "Thời gian (Days)",
         y = "Mật độ xác suất lây nhiễm (Density)"
       ) +
@@ -151,4 +158,63 @@ test_SI <- function(temps = c(25, 27, 28, 29, 30, 32),
     print(p)
     return(invisible(list(plot = p, data = df_plot)))
   }
+}
+
+
+#───────────────────────────────────────────────────────────────────────────────
+# SI theo Mills et al. (2025): Monte Carlo theo từng giai đoạn
+#───────────────────────────────────────────────────────────────────────────────
+N_mc    <- 2000
+seed_mc <- 2026
+
+# --- Tham số các giai đoạn (Siraj et al. 2017) ---
+mills_par <- function() {
+  p <- mills$set_siraj_2017_params()
+  list(iip = p[1:3], eip = p[4:6],
+       hm  = mills$mle.norm(mills$hinfectiousness(1)$histo))
+}
+
+# --- Tỷ lệ chết của muỗi theo nhiệt độ làm tròn 0,01°C ---
+mills_mort_tab <- function(T_all) {
+  key <- sort(unique(round(T_all * 100)))
+  data.frame(key = key, mort = vapply(key / 100, mills$mortalityRT, numeric(1)))
+}
+
+# --- N mẫu tau tại ngày t (vector hoá time_varying_monte_carlo_generator_function_temps) ---
+mills_tau <- function(t, Tv, mort_t, par, N = N_mc) {
+  rlnT <- function(n, pr, temp) rlnorm(n, meanlog = exp(pr[1] + pr[2] * temp), sdlog = 1 / sqrt(pr[3]))
+  aV <- rexp(N, mort_t[t])
+  TW <- Tv[pmax(t - round(aV), 1)]
+  aW <- rlnT(N, par$eip, TW)
+  r  <- aW > t - aV;           aW[r] <- rlnT(sum(r), par$eip, TW[r])
+  aI <- rnorm(N, par$hm[1], par$hm[2])
+  r  <- aI > t - aV - aW;      aI[r] <- rnorm(sum(r), par$hm[1], par$hm[2])
+  TE <- Tv[pmax(round(t - aV - aW - aI), 1)]
+  aE <- rlnT(N, par$iip, TE)
+  r  <- aE > t - aV - aW - aI; aE[r] <- rlnT(sum(r), par$iip, TE[r])
+  aE + aW + aV + aI
+}
+
+# --- Độ dài tối đa L: phân vị q của độ trễ theo ngày ---
+mills_L <- function(Tv, mort, par, q = 0.999, N = N_mc, seed = seed_mc) {
+  set.seed(seed)
+  mort_t <- mort$mort[match(round(Tv * 100), mort$key)]
+  d <- unlist(lapply(seq_along(Tv), function(t) floor(runif(N) + mills_tau(t, Tv, mort_t, par, N))))
+  as.integer(ceiling(quantile(d, q, names = FALSE)))
+}
+
+# --- Ma trận W[t, u], u = 1..L: rời rạc hoá floor(U(0,1) + tau), chuẩn hoá theo dòng ---
+mills_W <- function(Tv, mort, par, L, N = N_mc, seed = seed_mc) {
+  set.seed(seed)
+  mort_t <- mort$mort[match(round(Tv * 100), mort$key)]
+  W   <- matrix(0, length(Tv), L)
+  cut <- 0
+  for (t in seq_along(Tv)) {
+    d   <- floor(runif(N) + mills_tau(t, Tv, mort_t, par, N))
+    cut <- cut + sum(d > L)
+    w   <- tabulate(d[d >= 1 & d <= L], L)
+    W[t, ] <- w / sum(w)
+  }
+  attr(W, "frac_cut") <- cut / (N * length(Tv))
+  W
 }

@@ -94,4 +94,4 @@ tbl_desc
 
 #tbl_desc %>%
 #  as_flex_table() %>%
-#  flextable::save_as_docx(path = "bang_dac_diem_ca_benh.docx"
+#  flextable::save_as_docx(path = "bang_dac_diem_ca_benh.docx")
