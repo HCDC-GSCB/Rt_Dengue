@@ -71,7 +71,8 @@ run_epifilter <- function(I_local, lambda, smooth = TRUE, t_start = U) {
   data.frame(t         = idx,
              ef_mean   = filt[[3]],  ef_lo  = filt[[2]][1, ], ef_hi  = filt[[2]][2, ],
              efs_mean  = smo[[3]],   efs_lo = smo[[2]][1, ],  efs_hi = smo[[2]][2, ],
-             ef_pred_R = as.vector(pRup %*% Rgrid) / rowSums(pRup))  # TB của p_t*
+             ef_pred_R = as.vector(pRup %*% Rgrid) / rowSums(pRup),  # TB của p_t*
+             ef_p1     = as.vector(filt[[4]] %*% (Rgrid > 1)) / rowSums(filt[[4]]))  # P(Rt > 1) theo p_t
 }
 
 # Một chuỗi (thành phố hoặc một phường/xã) → bảng kết quả theo ngày

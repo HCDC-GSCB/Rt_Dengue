@@ -82,35 +82,41 @@ calc_w_td <- function(T, verbose = TRUE) {
 #───────────────────────────────────────────────────────────────────────────────
 
 test_SI <- function(temps = c(25, 27, 28, 29, 30, 32),
-                    plot  = TRUE) {
+                    plot  = TRUE,
+                    x_max = U) {
   
   days <- 1:U
   w_ti <- calc_w_ti()
+  f1   <- function(x) formatC(x, format = "f", digits = 1, decimal.mark = ",")
+  lab_T <- function(i) {
+    T <- f1(temps[[i]])
+    if (is.null(names(temps))) paste0("td-GI (T = ", T, "°C)") else paste0("td-GI, ", names(temps)[i], ": ", T, "°C")
+  }
   
   # Thống kê ti-SI
   mean_ti   <- sum(days * w_ti)
   median_ti <- days[which(cumsum(w_ti) >= 0.5)[1]]
   mode_ti   <- days[which.max(w_ti)]
   
-  cat("=== SERIAL INTERVAL — THỐNG KÊ ===\n\n")
-  cat(sprintf("%-30s %6s %6s %6s %6s\n",
+  cat("=== KHOẢNG THỜI GIAN THẾ HỆ — THỐNG KÊ ===\n\n")
+  cat(sprintf("%-40s %6s %6s %6s %6s\n",
               "Phân phối", "Mean", "Median", "Mode", "Sum_w"))
-  cat(strrep("-", 58), "\n")
-  cat(sprintf("%-30s %6.1f %6.1f %6.1f %6.4f\n",
-              "ti-SI (EIP: Exp rate=0.23)", mean_ti, median_ti, mode_ti, sum(w_ti)))
+  cat(strrep("-", 68), "\n")
+  cat(sprintf("%-40s %6.1f %6.1f %6.1f %6.4f\n",
+              "ti-GI (EIP: Exp rate=0.23)", mean_ti, median_ti, mode_ti, sum(w_ti)))
   
-  for (T in temps) {
+  for (i in seq_along(temps)) {
+    T    <- temps[[i]]
     w_td <- calc_w_td(T)
     if (all(w_td == 0)) {
-      cat(sprintf("%-30s  %s\n", paste0("td-SI (T=", T, "°C)"), "NGOÀI PHẠM VI"))
+      cat(sprintf("%-40s  %s\n", lab_T(i), "NGOÀI PHẠM VI"))
       next
     }
     mean_td   <- sum(days * w_td)
     median_td <- days[which(cumsum(w_td) >= 0.5)[1]]
     mode_td   <- days[which.max(w_td)]
-    cat(sprintf("%-30s %6.1f %6.1f %6.1f %6.4f  [scale_IM=%.3f]\n",
-                paste0("td-SI (T=", T, "°C)"),
-                mean_td, median_td, mode_td, sum(w_td), b0 - b1*T))
+    cat(sprintf("%-40s %6.1f %6.1f %6.1f %6.4f  [scale_IM=%.3f]\n",
+                lab_T(i), mean_td, median_td, mode_td, sum(w_td), b0 - b1*T))
   }
   cat("\n")
   
@@ -119,41 +125,39 @@ test_SI <- function(temps = c(25, 27, 28, 29, 30, 32),
     library(ggplot2)
     library(dplyr)
     
-    n_temp <- length(temps)
-    pal_td <- colorRampPalette(c("#2196F3", "#4CAF50", "#FF5722"))(n_temp)
+    pal_td <- colorRampPalette(c("#2a78d6", "#1baf7a", "#eb6834"))(length(temps))
     
     df_plot <- bind_rows(
       data.frame(Ngay = days, w = w_ti,
-                 Nhan = "ti-SI (Exp 0.23)",
-                 Mau  = "#9C27B0", Kieu = "dashed"),
+                 Nhan = sprintf("ti-GI, EIP ~ Exp(0,23) (TB %s ngày)", f1(mean_ti)),
+                 Mau  = "grey25", Kieu = "22"),
       bind_rows(lapply(seq_along(temps), function(i) {
-        T   <- temps[i]
-        w   <- calc_w_td(T)
+        w <- calc_w_td(temps[[i]])
         data.frame(Ngay = days, w = w,
-                   Nhan = paste0("td-SI (T=", T, "°C)"),
+                   Nhan = sprintf("%s (TB %s ngày)", lab_T(i), f1(sum(days * w))),
                    Mau  = pal_td[i], Kieu = "solid")
       }))
-    )
+    ) %>%
+      mutate(Nhan = factor(Nhan, levels = unique(Nhan)))
+    kieu <- distinct(df_plot, Nhan, Mau, Kieu)
     
-    p <- ggplot(df_plot, aes(x = Ngay, y = w,
-                             color = Nhan, linetype = Kieu)) +
-      geom_line(linewidth = 0.9) +
-      scale_color_manual(values = setNames(df_plot$Mau,
-                                           df_plot$Nhan),
-                         name = "Mô hình") +
-      scale_linetype_manual(values = c("dashed", "solid"),
-                            guide  = "none") +
-      scale_x_continuous(breaks = seq(0, 35, 5)) +
-      labs(
-        title    = "Phân bố Khoảng thời gian thế hệ của Sốt xuất huyết Dengue",
-        x = "Thời gian (Days)",
-        y = "Mật độ xác suất lây nhiễm (Density)"
-      ) +
-      theme_bw(base_size = 12) +
-      theme(legend.position   = "right",
-            plot.title        = element_text(face = "bold"),
-            plot.subtitle     = element_text(size = 10, color = "grey40"),
-            panel.grid.minor  = element_blank())
+    p <- ggplot(df_plot, aes(x = Ngay, y = w, colour = Nhan, linetype = Nhan)) +
+      geom_line(linewidth = 1) +
+      scale_colour_manual(values = setNames(kieu$Mau, kieu$Nhan), name = NULL) +
+      scale_linetype_manual(values = setNames(kieu$Kieu, kieu$Nhan), name = NULL) +
+      guides(colour = guide_legend(ncol = 1), linetype = guide_legend(ncol = 1)) +
+      scale_x_continuous(breaks = seq(0, x_max, if (x_max > 40) 10 else 5), limits = c(0, x_max)) +
+      scale_y_continuous(labels = scales::label_number(big.mark = ".", decimal.mark = ",")) +
+      labs(x = "Khoảng thời gian thế hệ (ngày)", y = "Xác suất w(u)") +
+      theme_minimal(base_size = 22) +
+      theme(legend.justification = c(1, 1),
+            legend.key.width     = unit(2.2, "lines"),
+            panel.grid.minor     = element_blank()) +
+      if (utils::packageVersion("ggplot2") >= "3.5.0") {
+        theme(legend.position = "inside", legend.position.inside = c(0.98, 0.98))
+      } else {
+        theme(legend.position = c(0.98, 0.98))
+      }
     
     print(p)
     return(invisible(list(plot = p, data = df_plot)))

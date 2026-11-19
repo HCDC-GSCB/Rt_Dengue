@@ -5,6 +5,8 @@ library(patchwork)
 # Đọc kết quả
 ti <- readRDS("output/rt_ti.rds")
 td <- readRDS("output/rt_td.rds")
+stopifnot("Chạy rt_tlcc.R trước để có P(Rt > 1)" = file.exists("output/rt_tlcc.rds"))
+p_city <- readRDS("output/rt_tlcc.rds")$cb_city %>% select(method, t, p1)
 
 # Tham số
 Rmax       <- 10
@@ -77,6 +79,7 @@ f1 <- function(x) formatC(x, format = "f", digits = 1, decimal.mark = ",")
 
 bang_4_2 <- city_long %>%
   filter(eval_common) %>%
+  left_join(p_city, by = c("method", "t")) %>%
   mutate(giai_doan = if_else(date < period_cut, "2017–2021", "2022–2025")) %>%
   group_by(giai_doan, method) %>%
   summarise(tv = median(R), q1 = quantile(R, 0.25), q3 = quantile(R, 0.75),
@@ -84,7 +87,7 @@ bang_4_2 <- city_long %>%
             ngay_max = date[i_max],
             j_max = which.max(if_else(date >= trans_start & date <= trans_end, NA_real_, R)),
             R_max2 = R[j_max], lo_max2 = lo[j_max], hi_max2 = hi[j_max], ngay_max2 = date[j_max],
-            pct_R1 = 100 * mean(R > 1), .groups = "drop") %>%
+            pct_R1 = 100 * mean(R > 1), pct_P75 = 100 * mean(p1 > 0.75, na.rm = TRUE), .groups = "drop") %>%
   transmute(`Giai đoạn`                 = giai_doan,
             `Phương pháp`               = method,
             `Trung vị (IQR)`            = sprintf("%s (%s–%s)", f2(tv), f2(q1), f2(q3)),
@@ -92,7 +95,8 @@ bang_4_2 <- city_long %>%
             `Ngày cực đại`              = format(ngay_max, "%d/%m/%Y"),
             `Rt cực đại ngoài giai đoạn chuyển tiếp (KTC 95%)` = sprintf("%s (%s–%s)", f2(R_max2), f2(lo_max2), f2(hi_max2)),
             `Ngày cực đại ngoài giai đoạn chuyển tiếp`         = format(ngay_max2, "%d/%m/%Y"),
-            `Tỷ lệ ngày Rt > 1 (%)`     = f1(pct_R1))
+            `Tỷ lệ ngày Rt > 1 (%)`     = f1(pct_R1),
+            `Tỷ lệ ngày P(Rt > 1) > 0,75 (%)` = f1(pct_P75))
 
 print(bang_4_2, width = Inf)
 write_excel_csv(bang_4_2, "output/bang_4_2.csv")
@@ -101,6 +105,7 @@ write_excel_csv(bang_4_2, "output/bang_4_2.csv")
 # Hình 4.2
 #───────────────────────────────────────────────────────────────────────────────
 x_lim <- range(city_long$date)
+so <- scales::label_number(big.mark = ".", decimal.mark = ",")
 theme_rt <- theme_minimal(base_size = base_size) +
   theme(panel.grid.minor = element_blank(),
         plot.title       = element_text(face = "bold", size = base_size),
@@ -113,6 +118,7 @@ p_a <- ggplot(cases, aes(date)) +
   geom_col(aes(y = I), fill = "grey80", width = 1) +
   geom_line(aes(y = I_7), colour = "grey20", linewidth = 0.4, na.rm = TRUE) +
   scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+  scale_y_continuous(labels = so) +
   coord_cartesian(xlim = x_lim) +
   labs(title = "A. Số ca mắc SXHD theo ngày nhập viện", x = NULL, y = "Số ca") +
   theme_rt
@@ -126,6 +132,7 @@ p_rt <- function(ms, title) {
     scale_colour_manual(values = cols[ms], name = "Phương pháp") +
     scale_linetype_manual(values = ltys[ms], name = "Phương pháp") +
     scale_x_date(date_breaks = "1 year", date_labels = "%Y") +
+    scale_y_continuous(labels = so) +
     coord_cartesian(xlim = x_lim, ylim = if (is.na(y_max)) NULL else c(0, y_max)) +
     labs(title = title, x = NULL, y = "Ước tính Rt") +
     theme_rt
@@ -158,6 +165,7 @@ p_s1 <- ggplot(cases_area, aes(date, n, fill = vung)) +
   geom_col(width = 1, position = position_stack(reverse = TRUE)) +
   scale_fill_manual(values = area_col, name = "Vùng trước sáp nhập", drop = FALSE) +
   scale_x_date(date_breaks = "1 month", date_labels = "%m/%Y") +
+  scale_y_continuous(labels = so) +
   coord_cartesian(xlim = c(sub_start, sub_end)) +
   labs(title = "A. Số ca theo ngày nhập viện và vùng trước sáp nhập", x = NULL, y = "Số ca") +
   theme_rt
@@ -170,6 +178,7 @@ p_s2 <- ggplot(filter(city_long, date >= sub_start, date <= sub_end),
   scale_colour_manual(values = cols, name = "Phương pháp") +
   scale_linetype_manual(values = ltys, name = "Phương pháp") +
   scale_x_date(date_breaks = "1 month", date_labels = "%m/%Y") +
+  scale_y_continuous(labels = so) +
   coord_cartesian(xlim = c(sub_start, sub_end)) +
   labs(title = "B. Ước tính Rt của 4 phương pháp", x = "Ngày nhập viện", y = "Ước tính Rt") +
   theme_rt
