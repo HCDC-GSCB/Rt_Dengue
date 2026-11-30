@@ -1,0 +1,4 @@
+[submodule "package/EpiFilter"]
+	path = package/EpiFilter
+	url = https://github.com/kpzoo/EpiFilter.git
+	shallow = true

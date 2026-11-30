@@ -5,9 +5,13 @@ pkgs <- c("tidyverse", "readxl", "stringi", "scales", "coga",
 
 invisible(lapply(pkgs, library, character.only = TRUE))
 
-# Gọi các functions của EpiFilter:
-path_epifilter <- "package/EpiFilter"
+# Gọi các functions của EpiFilter (git submodule kpzoo/EpiFilter):
+path_epifilter <- "package/EpiFilter/R files/main"
 files.sources <- list.files(path = path_epifilter, pattern = "\\.R$", full.names = TRUE)
+stopifnot(
+  "Thiếu EpiFilter: chạy git submodule update --init package/EpiFilter" =
+    length(files.sources) > 0
+)
 epifilter <- new.env()
 for (f in files.sources) source(f, local = epifilter)
 
