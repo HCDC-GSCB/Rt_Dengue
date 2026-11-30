@@ -1,14 +1,9 @@
 # Chuẩn bị các thư viện cần thiết:
-library(tidyverse)
-library(ggplot2)
-library(readxl)
-library(stringi)
-library(stringr)
-library(lubridate)
-library(scales)
-library(coga)
-library(EpiEstim)
-library(data.table)
+pkgs <- c("tidyverse", "readxl", "stringi", "scales", "coga",
+          "EpiEstim", "data.table", "stars", "sf", "gtsummary",
+          "stringr","forcats","gtsummary","patchwork")
+
+invisible(lapply(pkgs, library, character.only = TRUE))
 
 # Gọi các functions của EpiFilter:
 path_epifilter <- "package/EpiFilter"
@@ -22,7 +17,7 @@ load_mills <- function(path) {
   e <- new.env()
   load(path, envir = e)
   for (n in ls(e)) {                       
-     o <- get(n, envir = e)
+    o <- get(n, envir = e)
     if (is.function(o)) { environment(o) <- e; assign(n, o, envir = e) }
   }
   e
@@ -30,10 +25,16 @@ load_mills <- function(path) {
 mills <- load_mills(path_mills)
 
 # Chuẩn bị các dữ liệu cần thiết
-# Dữ liệu thời tiết:
-df_temp_city
-df_temp_ward
+# Đọc dữ liệu ca bệnh
 
-# Dữ liệu ca bệnh:
+incidence_dat <- read_rds("data/incidence_geocoded_fix_new_commune.rds")
 
+# Đọc dữ liệu thời tiết
+daily_collated_era5 <- read_ncdf(
+  "data/weather/HCM-2-2017-2025-era5.core_daily.nc",
+  var = c("mn2t24", "t2m", "mx2t24"),
+  make_units = FALSE
+)
 
+# Đọc shape file
+hcmc_shp2 <- st_read("data/spatial_data/gisvn/HCM-2.shp")
