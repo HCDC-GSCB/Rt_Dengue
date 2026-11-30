@@ -1,6 +1,6 @@
-source("./clean data.R")
-source("./SI_estimation.R")
-source("./rt_functions.R")
+source("scripts/10_clean_data.R")
+source("scripts/50_estimate_SI.R")
+source("scripts/55_rt_functions.R")
 
 # Tham số
 T_step  <- 0.01

@@ -1,4 +1,4 @@
-source("clean data.R")
+source("scripts/10_clean_data.R")
 
 # ---- Thiết lập -------------------------------------------------------------
 

@@ -1,4 +1,4 @@
-source("setup.R")
+source("scripts/00_header.R")
 
 # Giai đoạn nghiên cứu
 study_start <- as.Date("2017-01-01")

@@ -23,7 +23,7 @@ base_size   <- 22
 # P(Rt > 1)
 #───────────────────────────────────────────────────────────────────────────────
 # Kiểm tra kết quả ước tính
-stopifnot("Chưa có cột ef_p1: chạy lại temp_independent.R và temp_dependent.R với rt_functions.R mới" =
+stopifnot("Chưa có cột ef_p1: chạy lại scripts/60_temp_independent.R và scripts/61_temp_dependent.R với scripts/55_rt_functions.R mới" =
             all(sapply(list(ti$rt_ti_city, td$rt_td_city, td$rt_ss_city), function(x) "ef_p1" %in% names(x))))
 ee <- ti$rt_ti_city %>% filter(!is.na(ee_mean))
 stopifnot(isTRUE(all.equal(qgamma(0.025, shape = 1 / ee$ee_cv^2, scale = ee$ee_mean * ee$ee_cv^2), ee$ee_lo)))

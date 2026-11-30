@@ -1,5 +1,5 @@
-source("./clean data.R")
-#source("SI_estimation.R")
+source("scripts/10_clean_data.R")
+#source("scripts/50_estimate_SI.R")
 
 # Bản đồ số ca 
 sliced_era5 <- daily_collated_era5 %>% slice("time", 1) %>% as.data.table()

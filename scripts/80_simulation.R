@@ -1,7 +1,7 @@
 # Mô phỏng dữ liệu: độ chính xác so với Rt thật (Bảng 4.5)
-source("./clean data.R")
-source("./SI_estimation.R")
-source("./rt_functions.R")
+source("scripts/10_clean_data.R")
+source("scripts/50_estimate_SI.R")
+source("scripts/55_rt_functions.R")
 
 # Đọc kết quả
 td <- readRDS("output/rt_td.rds")

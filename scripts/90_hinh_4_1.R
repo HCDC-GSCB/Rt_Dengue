@@ -1,6 +1,6 @@
 # Hình 4.1: khoảng thời gian thế hệ cố định và theo nhiệt độ
-source("./clean data.R")
-source("./SI_estimation.R")
+source("scripts/10_clean_data.R")
+source("scripts/50_estimate_SI.R")
 library(patchwork)
 
 # Đọc kết quả

@@ -5,7 +5,7 @@ library(patchwork)
 # Đọc kết quả
 ti <- readRDS("output/rt_ti.rds")
 td <- readRDS("output/rt_td.rds")
-stopifnot("Chạy rt_tlcc.R trước để có P(Rt > 1)" = file.exists("output/rt_tlcc.rds"))
+stopifnot("Chạy scripts/70_rt_tlcc.R trước để có P(Rt > 1)" = file.exists("output/rt_tlcc.rds"))
 p_city <- readRDS("output/rt_tlcc.rds")$cb_city %>% select(method, t, p1)
 
 # Tham số
