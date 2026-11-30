@@ -73,11 +73,10 @@ time. They run EpiFilter (grid of 1000 values) on 168 wards × 3287 days. The
 ## Environment
 
 - R 4.5.1 with renv. Snapshot type is `"all"`. `renv.lock` records R 4.5.1.
-- R 4.5.1 is a rig user-mode install in `~/.local/share/rig/r/4.5.1`. It is
-  not the default R. `R` and `Rscript` on the PATH run R 4.6.1, and renv then
-  uses a different library (`renv/library/.../R-4.6`). Run the project with
-  `~/.local/share/rig/r/4.5.1/bin/Rscript`, or put that `bin` folder first on
-  the PATH. In an IDE, select R 4.5.1.
+- R 4.5.1 can be different from the default R on a machine. If `R` or
+  `Rscript` on the PATH runs another version, renv uses a different library
+  (`renv/library/.../R-<version>`). Use the R 4.5.1 binary of the machine. In
+  an IDE, select R 4.5.1.
 - On 2026-11-30 the R-4.5 library was restored from the lockfile and the
   snapshot was taken with R 4.5.1. `renv::status()` then found no issues.
 - `00_header.R` loads packages through `lapply(pkgs, library, ...)`. renv
@@ -135,8 +134,10 @@ Privacy rules:
   U+0110 (Đ) in the ERA5 names. The joins between cases, ERA5 and the
   shapefile depend on this. After a change to a join, make sure that no `NA`
   values occur.
-- Column prefixes: `ee_` = EpiEstim; `ef_` = EpiFilter, filtered; `efs_` =
-  EpiFilter, smoothed (description only, not used in comparisons).
+- Column prefixes: `ee_` = EpiEstim; `ef_` = EpiFilter. EpiFilter results
+  use only the filtered posterior `p_t` (data up to t) and the predictive
+  `p_t*` (data up to t − 1; `ef_pred_R`). Do not use `epiSmoother`: the
+  smoothed `q_t` uses data after day t.
 - `*_I_fit` = R̂_t · Λ_t. R² and MSE use it. `*_I_pred` = one-step forecast
   that uses data up to t − 1 only. MASE uses it. Do not let data from day t
   go into `*_I_pred`.
@@ -184,13 +185,20 @@ change all copies:
 
 ## Vendored code
 
-- `package/EpiFilter/`: EpiFilter functions by K. Parag. `00_header.R` sources
-  them into the environment `epifilter`. Do not edit them.
+- `package/EpiFilter/`: git submodule of `github.com/kpzoo/EpiFilter`
+  (EpiFilter functions by K. Parag), pinned at commit `1734252`. It is shallow
+  (`shallow = true` in `.gitmodules`). `00_header.R` sources the files in
+  `package/EpiFilter/R files/main/` into the environment `epifilter`. Do not
+  edit them. If the folder is empty, run
+  `git submodule update --init package/EpiFilter`. A local sparse checkout
+  (`git -C package/EpiFilter sparse-checkout set "R files/main"`) removes the
+  MATLAB files (about 114 MB) from the working tree. If you move the pinned
+  commit, compare the outputs with the old `.rds` files through `all.equal()`.
 - `package/Mills/mills_gi.RData`: Mills et al. GI functions. `load_mills()`
   moves the functions into the environment `mills`. Do not edit them.
 - `arbotemp/`: local clone of `github.com/asiraj-nd/arbotemp` (Siraj et al.
-  2017). It has a gitdir in `.git/modules/`, but no `.gitmodules` entry and no
-  index entry. No script uses it. Do not stage it and do not delete it.
+  2017). It has a gitdir in `.git/modules/` and an entry in `.gitmodules`, but
+  no index entry. No script uses it. Do not stage it and do not delete it.
 
 ## Verification
 
