@@ -49,12 +49,7 @@ These files are in the repository:
 - `data/weather/HCM-2-2017-2025-era5.core_daily.nc`: ERA5 temperatures by
   commune/ward.
 
-The case file is **not** in the repository. Get
-`data/incidence_geocoded_fix_new_commune.rds` from the data owner and put it
-in `data/`. No script runs without it.
-
-The case file has patient-level records. Do not commit it, do not share it,
-and do not print its rows.
+The case file is **not** in the repository, it's BYOF.
 
 ## 3. Run
 
@@ -87,8 +82,7 @@ Do not run these files alone. The scripts above source them:
 | `scripts/50_estimate_SI.R` | Generation interval functions |
 | `scripts/55_rt_functions.R` | R_t estimation functions and parameters |
 
-Scripts without a number (`data_table.R`, `data_plotter.R`,
-`lag_estimation.R`, `gt_by_temp.R`, `siraj_gt.R`) are exploratory. The
+Scripts without a number are exploratory. The
 pipeline does not use them.
 
 ## 4. Runtime
